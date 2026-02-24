@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AD-HTC Power Cycle Analyzer — Mechanical Engineering, UNILAG</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:      #04080f;
+  --deep:     #070d1a;
+  --panel:    #0b1526;
+  --card:     #0f1d35;
+  --border:   #1e3a5f;
+  --teal:     #00e5ff;
+  --teal2:    #00b8cc;
+  --orange:   #ff6a00;
+  --orange2:  #ff9500;
+  --green:    #00ff88;
+  --red:      #ff2d55;
+  --gold:     #ffd60a;
+  --purple:   #aa44ff;
+  --text:     #cce8ff;
+  --muted:    #4a7fa8;
+  --faint:    #1a3a58;
+  --font-d:   'Bebas Neue', sans-serif;
+  --font-ui:  'Rajdhani', sans-serif;
+  --font-m:   'Share Tech Mono', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:var(--font-ui);background:var(--ink);color:var(--text);cursor:none;}
+
+/* Custom cursor */
+#cur{position:fixed;top:0;left:0;z-index:9999;width:18px;height:18px;border:1.5px solid var(--teal);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);transition:width .15s,height .15s,border-color .2s;mix-blend-mode:screen;}
+#curdot{position:fixed;top:0;left:0;z-index:9999;width:4px;height:4px;background:var(--teal);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);}
+
+/* Scanlines */
+body::after{content:'';position:fixed;inset:0;z-index:9990;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.05) 2px,rgba(0,0,0,.05) 4px);animation:scan 8s linear infinite;}
+@keyframes scan{from{background-position:0 0}to{background-position:0 100px}}
+
+.app{display:grid;grid-template-rows:66px 1fr;height:100vh;}
+
+/* HEADER */
+header{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;
+  padding:0 24px;background:linear-gradient(90deg,#030b1c,#060f20,#030b1c);
+  border-bottom:1px solid var(--border);position:relative;overflow:hidden;
+}
+header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--teal) 40%,var(--orange) 60%,transparent);animation:hline 4s ease-in-out infinite;}
+@keyframes hline{0%,100%{opacity:.3}50%{opacity:1}}
+
+.hbrand{display:flex;align-items:center;gap:14px;}
+.hemblem{width:42px;height:42px;position:relative;display:flex;align-items:center;justify-content:center;}
+.hemblem svg{width:20px;height:20px;fill:var(--teal);position:relative;z-index:1;}
+.hemblem::before{content:'';position:absolute;inset:0;border:1.5px solid var(--teal);clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);animation:hexspin 10s linear infinite;opacity:.7;}
+@keyframes hexspin{to{transform:rotate(360deg)}}
+.htitle h1{font-family:var(--font-d);font-size:24px;letter-spacing:3px;background:linear-gradient(90deg,var(--teal),#99f0ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.htitle p{font-family:var(--font-m);font-size:9px;color:var(--muted);letter-spacing:2px;margin-top:1px;}
+.hpills{display:flex;gap:5px;}
+.pill{padding:4px 12px;border:1px solid var(--faint);border-radius:2px;font-family:var(--font-m);font-size:9px;color:var(--muted);display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.015);}
+.pill .dot{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.hmeta{text-align:right;font-family:var(--font-m);font-size:9px;color:var(--muted);line-height:1.8;}
+.hmeta span{color:var(--teal);}
+
+/* BODY */
+.bgrid{display:grid;grid-template-columns:310px 1fr 290px;height:calc(100vh - 66px);overflow:hidden;}
+
+/* SIDEBAR */
+.sidebar{background:var(--deep);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.sb-head{padding:14px 18px 10px;border-bottom:1px solid var(--faint);display:flex;align-items:center;gap:8px;}
+.sb-head h2{font-family:var(--font-d);font-size:18px;letter-spacing:2px;color:var(--teal);}
+.sb-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:3px;}
+.sb-body::-webkit-scrollbar{width:2px;}
+.sb-body::-webkit-scrollbar-thumb{background:var(--faint);}
+
+.isec{border:1px solid var(--faint);border-radius:3px;overflow:hidden;margin-bottom:10px;transition:border-color .3s;}
+.isec:hover{border-color:var(--border);}
+.isec-head{display:flex;align-items:center;gap:7px;padding:8px 11px;background:rgba(255,255,255,.015);border-bottom:1px solid var(--faint);cursor:pointer;user-select:none;}
+.isec-head .ico{font-size:12px;}
+.isec-head h3{font-family:var(--font-m);font-size:9px;letter-spacing:2px;color:var(--teal);flex:1;text-transform:uppercase;}
+.isec-head .chev{font-size:9px;color:var(--muted);transition:transform .3s;}
+.isec.col .chev{transform:rotate(-90deg);}
+.isec.col .isec-body{display:none;}
+.isec-body{padding:10px 11px;display:flex;flex-direction:column;gap:7px;}
+
+.field{display:flex;flex-direction:column;gap:2px;}
+.field label{font-family:var(--font-m);font-size:9px;letter-spacing:1px;color:var(--muted);display:flex;justify-content:space-between;}
+.field label span{color:var(--orange2);}
+.field input,.field select{background:rgba(0,0,0,.45);border:1px solid var(--faint);color:var(--text);padding:6px 9px;border-radius:2px;font-family:var(--font-m);font-size:12px;width:100%;transition:border-color .2s,box-shadow .2s;}
+.field input:focus,.field select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 2px rgba(0,229,255,.07);}
+.field select{cursor:pointer;appearance:none;}
+.field select option{background:var(--panel);}
+.field input[type=range]{padding:0;border:none;background:transparent;-webkit-appearance:none;cursor:pointer;}
+.field input[type=range]::-webkit-slider-track{height:3px;background:var(--faint);border-radius:2px;}
+.field input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--teal);border:2px solid var(--ink);box-shadow:0 0 7px rgba(0,229,255,.6);margin-top:-5px;}
+.rv{display:flex;justify-content:space-between;align-items:center;}
+.rv .v{font-family:var(--font-m);font-size:11px;color:var(--teal);}
+
+/* Analyze button */
+.sb-foot{padding:12px 14px;border-top:1px solid var(--faint);}
+.btn-run{
+  width:100%;padding:13px;
+  border:1px solid var(--teal);background:linear-gradient(135deg,rgba(0,229,255,.07),rgba(0,229,255,.02));
+  color:var(--teal);font-family:var(--font-d);font-size:19px;letter-spacing:4px;cursor:pointer;border-radius:2px;
+  position:relative;overflow:hidden;transition:color .3s,box-shadow .3s;
+}
+.btn-run::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--teal),var(--teal2));opacity:0;transition:opacity .3s;}
+.btn-run:hover{color:var(--ink);box-shadow:0 0 28px rgba(0,229,255,.3);}
+.btn-run:hover::before{opacity:1;}
+.btn-run span{position:relative;z-index:1;}
+.btn-run:active{transform:scale(.98);}
+.pbar{height:2px;background:var(--faint);border-radius:1px;margin-top:5px;overflow:hidden;}
+.pfill{height:100%;width:0%;background:linear-gradient(90deg,var(--teal),var(--orange));transition:width .1s;box-shadow:0 0 8px rgba(0,229,255,.5);}
+
+/* VIEWPORT */
+.viewport{display:flex;flex-direction:column;overflow:hidden;background:var(--ink);}
+.tabbar{display:flex;background:var(--deep);border-bottom:1px solid var(--border);padding:0 4px;flex-shrink:0;}
+.tbtn{padding:11px 20px;font-family:var(--font-m);font-size:10px;letter-spacing:2px;color:var(--muted);cursor:pointer;border:none;background:transparent;border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap;position:relative;}
+.tbtn::after{content:'';position:absolute;left:50%;bottom:-1px;width:0;height:2px;background:var(--teal);transform:translateX(-50%);transition:width .3s;}
+.tbtn.active{color:var(--teal);}
+.tbtn.active::after{width:80%;}
+.tbtn:hover:not(.active){color:var(--text);}
+.panels{flex:1;overflow:hidden;position:relative;}
+.panel{position:absolute;inset:0;display:none;}
+.panel.active{display:flex;flex-direction:column;}
+
+/* 3D */
+#swrap{flex:1;position:relative;overflow:hidden;}
+#c3d{width:100%;height:100%;display:block;}
+.soverlay{position:absolute;inset:0;pointer-events:none;}
+.soverlay::before,.soverlay::after{content:'';position:absolute;width:36px;height:36px;border-color:var(--teal);border-style:solid;opacity:.45;}
+.soverlay::before{top:12px;left:12px;border-width:2px 0 0 2px;}
+.soverlay::after{bottom:12px;right:12px;border-width:0 2px 2px 0;}
+
+/* Corner ticks */
+.corner-tl,.corner-tr,.corner-bl,.corner-br{position:absolute;width:36px;height:36px;border-color:rgba(0,229,255,.35);border-style:solid;pointer-events:none;}
+.corner-tl{top:12px;left:12px;border-width:1.5px 0 0 1.5px;}
+.corner-tr{top:12px;right:12px;border-width:1.5px 1.5px 0 0;}
+.corner-bl{bottom:12px;left:12px;border-width:0 0 1.5px 1.5px;}
+.corner-br{bottom:12px;right:12px;border-width:0 1.5px 1.5px 0;}
+
+.legend{position:absolute;top:18px;left:18px;background:rgba(4,8,15,.88);border:1px solid var(--border);border-radius:3px;padding:11px 14px;pointer-events:auto;}
+.legend h4{font-family:var(--font-m);font-size:8px;letter-spacing:2px;color:var(--teal);margin-bottom:9px;}
+.li{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.li-line{width:18px;height:2px;border-radius:1px;flex-shrink:0;}
+.li span{font-family:var(--font-m);font-size:9px;color:var(--muted);}
+
+.shud{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto;}
+.hbtn{padding:6px 13px;background:rgba(4,8,15,.88);border:1px solid var(--border);color:var(--muted);font-family:var(--font-m);font-size:9px;letter-spacing:1px;cursor:pointer;border-radius:2px;transition:all .2s;}
+.hbtn:hover{border-color:var(--teal);color:var(--teal);}
+
+.tooltip3d{position:absolute;pointer-events:none;background:rgba(4,8,15,.97);border:1px solid var(--teal);border-radius:3px;padding:10px 13px;max-width:210px;display:none;z-index:100;}
+.tooltip3d.show{display:block;}
+.tooltip3d h4{font-family:var(--font-d);font-size:15px;letter-spacing:1px;color:var(--teal);margin-bottom:4px;}
+.tooltip3d p{font-family:var(--font-m);font-size:9px;color:var(--muted);line-height:1.6;margin-bottom:6px;}
+.tp{display:flex;justify-content:space-between;gap:8px;}
+.tp-k{color:var(--muted);font-size:9px;font-family:var(--font-m);}
+.tp-v{color:var(--orange2);font-size:9px;font-family:var(--font-m);}
+
+.sbar{height:22px;background:rgba(0,0,0,.5);border-top:1px solid var(--faint);display:flex;align-items:center;padding:0 14px;gap:18px;flex-shrink:0;}
+.si{font-family:var(--font-m);font-size:9px;color:var(--muted);display:flex;align-items:center;gap:4px;}
+.si span{color:var(--teal);}
+
+/* Charts */
+.cpanel{overflow-y:auto;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;}
+.cpanel::-webkit-scrollbar{width:2px;}
+.cpanel::-webkit-scrollbar-thumb{background:var(--faint);}
+.cbox{background:var(--panel);border:1px solid var(--faint);border-radius:3px;padding:13px;transition:border-color .2s;}
+.cbox:hover{border-color:var(--border);}
+.cbox.wide{grid-column:span 2;}
+.cbox h3{font-family:var(--font-m);font-size:9px;letter-spacing:2px;color:var(--teal);margin-bottom:11px;text-transform:uppercase;display:flex;align-items:center;gap:7px;}
+.cbox h3::before{content:'';width:2px;height:12px;background:var(--teal);display:block;}
+.cbox canvas{max-height:190px;}
+.empty-c{grid-column:span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:60px;text-align:center;}
+.empty-c .eico{font-size:36px;opacity:.2;}
+.empty-c p{font-family:var(--font-m);font-size:10px;color:var(--muted);letter-spacing:1px;line-height:1.8;}
+
+/* Schematic */
+.spanel{flex:1;overflow:auto;background:var(--ink);display:flex;align-items:center;justify-content:center;}
+.spanel svg{width:100%;height:100%;}
+
+/* RIGHT KPI PANEL */
+.rpanel{background:var(--deep);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.rp-head{padding:13px 15px 11px;border-bottom:1px solid var(--faint);display:flex;align-items:center;gap:7px;}
+.rp-head h2{font-family:var(--font-d);font-size:16px;letter-spacing:2px;color:var(--orange2);}
+.rp-body{flex:1;overflow-y:auto;padding:11px;display:flex;flex-direction:column;gap:7px;}
+.rp-body::-webkit-scrollbar{width:2px;}
+.rp-body::-webkit-scrollbar-thumb{background:var(--faint);}
+
+.kg h4{font-family:var(--font-m);font-size:8px;letter-spacing:2px;color:var(--muted);padding:5px 0 3px;border-bottom:1px solid var(--faint);margin-bottom:5px;text-transform:uppercase;}
+.kc{background:var(--card);border:1px solid var(--faint);border-radius:2px;padding:9px 11px;position:relative;overflow:hidden;transition:border-color .2s,transform .2s;cursor:default;}
+.kc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;}
+.kc.t::before{background:var(--teal);}
+.kc.o::before{background:var(--orange);}
+.kc.g::before{background:var(--green);}
+.kc.gold::before{background:var(--gold);}
+.kc.r::before{background:var(--red);}
+.kc.p::before{background:var(--purple);}
+.kc:hover{border-color:var(--border);transform:translateX(2px);}
+.klbl{font-family:var(--font-m);font-size:8px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;}
+.kval{font-family:var(--font-m);font-size:18px;margin:2px 0 1px;line-height:1;}
+.kc.t .kval{color:var(--teal);}
+.kc.o .kval{color:var(--orange2);}
+.kc.g .kval{color:var(--green);}
+.kc.gold .kval{color:var(--gold);}
+.kc.r .kval{color:var(--red);}
+.kc.p .kval{color:#cc66ff;}
+.kunit{font-family:var(--font-m);font-size:9px;color:var(--muted);}
+.kbar{margin-top:5px;height:2px;background:var(--faint);border-radius:1px;overflow:hidden;}
+.kfill{height:100%;border-radius:1px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+.kc.t .kfill{background:var(--teal);}
+.kc.o .kfill{background:var(--orange2);}
+.kc.g .kfill{background:var(--green);}
+.kc.gold .kfill{background:var(--gold);}
+.kc.r .kfill{background:var(--red);}
+.kc.p .kfill{background:#aa44ff;}
+
+.empty-r{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:18px;}
+.empty-r .eico{font-size:36px;opacity:.2;}
+.empty-r p{font-family:var(--font-m);font-size:9px;color:var(--muted);letter-spacing:1px;line-height:1.9;}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.kc{animation:fadeUp .4s ease both;}
+</style>
+</head>
+<body>
+
+<div id="cur"></div>
+<div id="curdot"></div>
+
+<div class="app">
+<!-- HEADER -->
+<header>
+  <div class="hbrand">
+    <div class="hemblem">
+      <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+    </div>
+    <div class="htitle">
+      <h1>AD-HTC CYCLE ANALYZER</h1>
+      <p>MECHANICAL ENGINEERING · UNIVERSITY OF LAGOS · FUEL-ENHANCED GAS POWER CYCLE</p>
+    </div>
+  </div>
+  <div class="hpills">
+    <div class="pill"><div class="dot"></div>SYSTEM ONLINE</div>
+    <div class="pill">BRAYTON ENGINE v3.0</div>
+    <div class="pill">THREEJS VISUALIZATION</div>
+  </div>
+  <div class="hmeta">
+    DEPT. MECHANICAL ENGINEERING, UNILAG<br>
+    <span id="htime">--:--:--</span> &nbsp;·&nbsp; <span id="hdate">--</span>
+  </div>
+</header>
+
+<!-- BODY -->
+<div class="bgrid">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sb-head">
+    <svg width="14" height="14" fill="none" stroke="var(--teal)" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    <h2>INPUT PARAMETERS</h2>
+  </div>
+  <div class="sb-body">
+
+    <div class="isec">
+      <div class="isec-head" onclick="togSec(this)">
+        <span class="ico">🌿</span><h3>Biomass Feedstock</h3><span class="chev">▾</span>
+      </div>
+      <div class="isec-body">
+        <div class="field">
+          <label>Feedstock Type <span>—</span></label>
+          <select id="feedstock">
+            <option value="msw">Municipal Solid Waste</option>
+            <option value="agri">Agricultural Residue</option>
+            <option value="sew">Sewage Sludge</option>
+            <option value="food">Food Waste</option>
+            <option value="wood">Wood Chips</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Mass Flow Rate <span>kg/h</span></label>
+          <input type="number" id="mflow" value="500" min="10" max="10000" step="10">
+        </div>
+        <div class="field">
+          <div class="rv"><label>Moisture Content</label><span class="v" id="mv">65%</span></div>
+          <input type="range" id="moist" value="65" min="20" max="90" oninput="document.getElementById('mv').textContent=this.value+'%'">
+        </div>
+        <div class="field">
+          <div class="rv"><label>Volatile Matter</label><span class="v" id="vv">72%</span></div>
+          <input type="range" id="vol" value="72" min="30" max="90" oninput="document.getElementById('vv').textContent=this.value+'%'">
+        </div>
+      </div>
+    </div>
+
+    <div class="isec">
+      <div class="isec-head" onclick="togSec(this)">
+        <span class="ico">🔥</span><h3>HTC Reactor</h3><span class="chev">▾</span>
+      </div>
+      <div class="isec-body">
+        <div class="field"><label>Reactor Temperature <span>°C</span></label><input type="number" id="htcT" value="220" min="150" max="300" step="5"></div>
+        <div class="field"><label>Reactor Pressure <span>bar</span></label><input type="number" id="htcP" value="25" min="5" max="60"></div>
+        <div class="field"><label>Residence Time <span>hours</span></label><input type="number" id="resT" value="8" min="1" max="24" step=".5"></div>
+      </div>
+    </div>
+
+    <div class="isec">
+      <div class="isec-head" onclick="togSec(this)">
+        <span class="ico">🧫</span><h3>Anaerobic Digestion</h3><span class="chev">▾</span>
+      </div>
+      <div class="isec-body">
+        <div class="field"><label>AD Temperature <span>°C</span></label><input type="number" id="adT" value="37" min="25" max="60"></div>
+        <div class="field"><label>HRT <span>days</span></label><input type="number" id="hrt" value="20" min="10" max="60"></div>
+        <div class="field">
+          <div class="rv"><label>CH₄ in Biogas</label><span class="v" id="cv">65%</span></div>
+          <input type="range" id="ch4" value="65" min="50" max="80" oninput="document.getElementById('cv').textContent=this.value+'%'">
+        </div>
+      </div>
+    </div>
+
+    <div class="isec">
+      <div class="isec-head" onclick="togSec(this)">
+        <span class="ico">⚙️</span><h3>Gas Turbine Cycle</h3><span class="chev">▾</span>
+      </div>
+      <div class="isec-body">
+        <div class="field"><label>Ambient Temp T₁ <span>°C</span></label><input type="number" id="T1" value="25" min="0" max="50"></div>
+        <div class="field"><label>Pressure Ratio rₚ <span>—</span></label><input type="number" id="pr" value="12" min="4" max="30" step=".5"></div>
+        <div class="field"><label>Turbine Inlet T₃ <span>°C</span></label><input type="number" id="T3" value="950" min="600" max="1400" step="10"></div>
+        <div class="field">
+          <div class="rv"><label>Compressor η</label><span class="v" id="ecv">85%</span></div>
+          <input type="range" id="etaC" value="85" min="60" max="95" oninput="document.getElementById('ecv').textContent=this.value+'%'">
+        </div>
+        <div class="field">
+          <div class="rv"><label>Turbine η</label><span class="v" id="etv">88%</span></div>
+          <input type="range" id="etaT" value="88" min="60" max="95" oninput="document.getElementById('etv').textContent=this.value+'%'">
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div class="sb-foot">
+    <button class="btn-run" id="btnRun" onclick="runAnalysis()"><span>▶  ANALYZE CYCLE</span></button>
+    <div class="pbar"><div class="pfill" id="pfill"></div></div>
+  </div>
+</aside>
+
+<!-- VIEWPORT -->
+<div class="viewport">
+  <div class="tabbar">
+    <button class="tbtn active" onclick="swTab('3d',this)">◈  3D PLANT</button>
+    <button class="tbtn" onclick="swTab('charts',this)">⌇  H-S / T-Ṡ</button>
+    <button class="tbtn" onclick="swTab('sch',this)">⊞  SCHEMATIC</button>
+  </div>
+  <div class="panels">
+
+    <!-- 3D -->
+    <div class="panel active" id="panel-3d">
+      <div id="swrap">
+        <canvas id="c3d"></canvas>
+        <div class="corner-tl"></div><div class="corner-tr"></div>
+        <div class="corner-bl"></div><div class="corner-br"></div>
+        <div class="legend">
+          <h4>FLOW STREAMS</h4>
+          <div class="li"><div class="li-line" style="background:#00e5ff"></div><span>Biomass / Water</span></div>
+          <div class="li"><div class="li-line" style="background:#00ff88"></div><span>Biogas (CH₄)</span></div>
+          <div class="li"><div class="li-line" style="background:#ff6a00"></div><span>Hot Steam / Heat</span></div>
+          <div class="li"><div class="li-line" style="background:#ffd60a"></div><span>Exhaust</span></div>
+          <div class="li"><div class="li-line" style="background:#aa44ff"></div><span>Hydrochar</span></div>
+        </div>
+        <div class="tooltip3d" id="tt">
+          <h4 id="tt-n">—</h4>
+          <p id="tt-d">—</p>
+          <div id="tt-p"></div>
+        </div>
+        <div class="shud">
+          <button class="hbtn" onclick="P.rc()">⟲ RESET</button>
+          <button class="hbtn" id="abtn" onclick="P.ta()">⏸ PAUSE</button>
+          <button class="hbtn" onclick="P.exp()">⊕ EXPLODE</button>
+          <button class="hbtn" onclick="P.top()">▼ TOP VIEW</button>
+        </div>
+      </div>
+      <div class="sbar">
+        <div class="si">DRAG: orbit</div>
+        <div class="si">SCROLL: zoom</div>
+        <div class="si">HOVER: inspect</div>
+        <div class="si">PARTICLES: <span id="stp">—</span></div>
+        <div class="si">STATUS: <span id="sts">READY</span></div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="panel" id="panel-charts">
+      <div class="cpanel" id="cpanel">
+        <div class="empty-c">
+          <div class="eico">📊</div>
+          <p>RUN THE ANALYSIS TO GENERATE<br>THERMODYNAMIC CHARTS</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCHEMATIC -->
+    <div class="panel" id="panel-sch">
+      <div class="spanel" id="spanel"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- RIGHT KPI PANEL -->
+<aside class="rpanel">
+  <div class="rp-head">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--orange2)" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <h2>CYCLE OUTPUTS</h2>
+  </div>
+  <div class="rp-body" id="rpb">
+    <div class="empty-r">
+      <div class="eico">⚡</div>
+      <p>CONFIGURE PARAMETERS<br>AND RUN THE CYCLE<br>ANALYSIS TO SEE<br>PERFORMANCE RESULTS</p>
+    </div>
+  </div>
+</aside>
+
+</div>
+</div>
+
+<script>
+/* ── CURSOR ── */
+const cur=document.getElementById('cur'),cd=document.getElementById('curdot');
+document.addEventListener('mousemove',e=>{
+  cur.style.left=e.clientX+'px';cur.style.top=e.clientY+'px';
+  cd.style.left=e.clientX+'px';cd.style.top=e.clientY+'px';
+});
+
+/* ── CLOCK ── */
+function tick(){
+  const n=new Date();
+  document.getElementById('htime').textContent=n.toLocaleTimeString('en-GB');
+  document.getElementById('hdate').textContent=n.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+}
+setInterval(tick,1000);tick();
+
+/* ── UI HELPERS ── */
+function togSec(h){h.parentElement.classList.toggle('col');}
+function swTab(name,btn){
+  document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+  if(name==='3d')setTimeout(()=>P.rz(),40);
+}
+
+/* ── THERMODYNAMICS ── */
+const γ=1.4,cp=1.005,Ra=0.287;
+
+function calcAD(mf,moist,vol,ch4p,hrt,adT){
+  const dry=mf*(1-moist/100),VS=dry*vol/100;
+  const tf=adT>=35?1.1:adT<30?0.85:0.97;
+  const bf=VS*0.45*tf*Math.min(1,hrt/15);
+  const ch4f=bf*ch4p/100;
+  return{biogasFlow:bf,ch4Flow:ch4f,biogasPwr:ch4f*35.8/3600,VS,dry};
+}
+function calcHTC(mf,moist,T){
+  const dry=mf*(1-moist/100),wet=mf*moist/100;
+  const hd=(wet*4.18*(T-20)+mf*180)/3600000;
+  const cy=dry*(0.52+(T-150)/800);
+  return{heatDuty:hd,charYield:cy,charHHV:20+(T-150)/12,charPwr:cy*(20+(T-150)/12)/3600};
+}
+function calcBrayton(T1c,pr,T3c,ec,et){
+  const T1=T1c+273.15,T3=T3c+273.15;
+  const T2s=T1*Math.pow(pr,(γ-1)/γ);
+  const T2=T1+(T2s-T1)/(ec/100);
+  const T4s=T3/Math.pow(pr,(γ-1)/γ);
+  const T4=T3-(T3-T4s)*(et/100);
+  const Wc=cp*(T2-T1),Wt=cp*(T3-T4),Wn=Wt-Wc,Qi=cp*(T3-T2);
+  return{T1,T2,T3,T4,T2s,T4s,Wc,Wt,Wn,Qi,eff:Wn/Qi*100,bwr:Wc/Wt*100};
+}
+
+let lastR=null;
+function runAnalysis(){
+  const btn=document.getElementById('btnRun');
+  btn.querySelector('span').textContent='⟳  COMPUTING...';
+  const pf=document.getElementById('pfill');
+  let p=0;const iv=setInterval(()=>{p=Math.min(88,p+Math.random()*14);pf.style.width=p+'%';},80);
+  setTimeout(()=>{
+    const mf=+document.getElementById('mflow').value;
+    const moist=+document.getElementById('moist').value;
+    const vol=+document.getElementById('vol').value;
+    const ch4p=+document.getElementById('ch4').value;
+    const hrt=+document.getElementById('hrt').value;
+    const adT=+document.getElementById('adT').value;
+    const htcT=+document.getElementById('htcT').value;
+    const T1c=+document.getElementById('T1').value;
+    const pr=+document.getElementById('pr').value;
+    const T3c=+document.getElementById('T3').value;
+    const ec=+document.getElementById('etaC').value;
+    const et=+document.getElementById('etaT').value;
+
+    const ad=calcAD(mf,moist,vol,ch4p,hrt,adT);
+    const htc=calcHTC(mf,moist,htcT);
+    const bt=calcBrayton(T1c,pr,T3c,ec,et);
+    const mkg=ad.ch4Flow*0.717;
+    const Wt=bt.Wt*mkg/3600/1000,Wc=bt.Wc*mkg/3600/1000,Wn=bt.Wn*mkg/3600/1000;
+    const oeff=Wn/(mf*14/3600)*100;
+
+    clearInterval(iv);pf.style.width='100%';
+    setTimeout(()=>pf.style.width='0%',600);
+    lastR={ad,htc,bt,Wt,Wc,Wn,oeff,mf,moist,vol,ch4p,hrt,adT,htcT,T1c,pr,T3c,ec,et};
+    renderKPIs(lastR);renderCharts(lastR);renderSch();
+    P.upd(lastR);
+    btn.querySelector('span').textContent='✓  COMPLETE';
+    setTimeout(()=>btn.querySelector('span').textContent='▶  ANALYZE CYCLE',2500);
+    document.getElementById('sts').textContent='COMPUTED';
+  },1100);
+}
+
+/* ── KPIs ── */
+function renderKPIs(r){
+  const b=document.getElementById('rpb');
+  const kc=(l,v,u,cls,pct)=>`<div class="kc ${cls}" style="animation-delay:${Math.random()*.25}s">
+    <div class="klbl">${l}</div><div class="kval">${v}</div><div class="kunit">${u}</div>
+    ${pct!==undefined?`<div class="kbar"><div class="kfill" style="width:${Math.min(100,pct)}%"></div></div>`:''}
+  </div>`;
+  const kg=(t,cs)=>`<div class="kg"><h4>${t}</h4>${cs}</div>`;
+  b.innerHTML=
+    kg('⚡ POWER OUTPUT',
+      kc('Net Electrical',r.Wn.toFixed(4),'MW','t',r.Wn*500)+
+      kc('Turbine Work',r.Wt.toFixed(4),'MW','o',r.Wt*500)+
+      kc('Compressor Work',r.Wc.toFixed(4),'MW consumed','r',r.Wc*500)
+    )+
+    kg('📊 EFFICIENCIES',
+      kc('Overall System η',r.oeff.toFixed(1),'%','g',r.oeff)+
+      kc('Brayton Cycle η',r.bt.eff.toFixed(1),'%','t',r.bt.eff)+
+      kc('Back Work Ratio',r.bt.bwr.toFixed(1),'%','gold',r.bt.bwr)
+    )+
+    kg('🧫 AD SUBSYSTEM',
+      kc('Biogas Flow',r.ad.biogasFlow.toFixed(1),'m³/h','g',Math.min(100,r.ad.biogasFlow/5))+
+      kc('CH₄ Flow',r.ad.ch4Flow.toFixed(1),'m³/h','t',Math.min(100,r.ad.ch4Flow/4))+
+      kc('Biogas Power',r.ad.biogasPwr.toFixed(4),'MW','g',Math.min(100,r.ad.biogasPwr*200))
+    )+
+    kg('🔥 HTC SUBSYSTEM',
+      kc('Heat Duty',r.htc.heatDuty.toFixed(4),'MW','o',Math.min(100,r.htc.heatDuty*200))+
+      kc('Hydrochar Yield',r.htc.charYield.toFixed(1),'kg/h','p',Math.min(100,r.htc.charYield/3))+
+      kc('Hydrochar HHV',r.htc.charHHV.toFixed(1),'MJ/kg','p',r.htc.charHHV/30*100)
+    )+
+    kg('🌡 TEMPERATURES',
+      kc('T₁ Compressor In',r.T1c,'°C','t')+
+      kc('T₂ Compressor Out',(r.bt.T2-273.15).toFixed(0),'°C','o')+
+      kc('T₃ Turbine In',r.T3c,'°C','r')+
+      kc('T₄ Turbine Out',(r.bt.T4-273.15).toFixed(0),'°C','gold')
+    );
+}
+
+/* ── CHARTS ── */
+const CI={};
+function mkC(id,type,data,opts){
+  if(CI[id])CI[id].destroy();
+  CI[id]=new Chart(document.getElementById(id),{type,data,options:opts});
+}
+function renderCharts(r){
+  const cp=document.getElementById('cpanel');
+  cp.innerHTML=`
+    <div class="cbox wide"><h3>H – S DIAGRAM (Brayton Cycle)</h3><canvas id="chs" height="180"></canvas></div>
+    <div class="cbox"><h3>T – Ṡ DIAGRAM</h3><canvas id="cts" height="180"></canvas></div>
+    <div class="cbox"><h3>Energy Balance</h3><canvas id="ceb" height="180"></canvas></div>
+    <div class="cbox"><h3>Process Temperatures</h3><canvas id="cpt" height="180"></canvas></div>
+    <div class="cbox"><h3>Biogas Composition</h3><canvas id="cbg" height="180"></canvas></div>
+    <div class="cbox"><h3>Exergy Distribution</h3><canvas id="cex" height="180"></canvas></div>`;
+
+  Chart.defaults.color='#4a7fa8';Chart.defaults.borderColor='#1e3a5f';
+  const grd={color:'#0f1d35',lineWidth:1};
+  const base=(xl,yl)=>({responsive:true,maintainAspectRatio:true,animation:{duration:900,easing:'easeOutQuart'},
+    plugins:{legend:{display:false}},
+    scales:{x:{title:{display:true,text:xl,color:'#4a7fa8',font:{family:"'Share Tech Mono'",size:9}},grid:grd,ticks:{font:{family:"'Share Tech Mono'",size:8}}},
+            y:{title:{display:true,text:yl,color:'#4a7fa8',font:{family:"'Share Tech Mono'",size:9}},grid:grd,ticks:{font:{family:"'Share Tech Mono'",size:8}}}}});
+
+  const T=[r.bt.T1,r.bt.T2,r.bt.T3,r.bt.T4];
+  const h=T.map(t=>cp*t);
+  const s1=0,s2=s1+cp*Math.log(r.bt.T2/r.bt.T1)-Ra*Math.log(r.pr);
+  const s3=s2+cp*Math.log(r.bt.T3/r.bt.T2),s4=s3+cp*Math.log(r.bt.T4/r.bt.T3)+Ra*Math.log(r.pr);
+  const SA=[s1,s2,s3,s4,s1],HA=[h[0],h[1],h[2],h[3],h[0]],TA=[T[0],T[1],T[2],T[3],T[0]];
+  const sc=['#00ff88','#ff6a00','#ff2d55','#ffd60a'];
+
+  mkC('chs','line',{datasets:[
+    {data:SA.map((s,i)=>({x:s,y:HA[i]})),borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,.04)',borderWidth:2,tension:.35,fill:true,pointRadius:0},
+    {data:[s1,s2,s3,s4].map((s,i)=>({x:s,y:h[i]})),type:'scatter',backgroundColor:sc,pointRadius:7,borderWidth:0}
+  ]},base('Entropy s (kJ/kg·K)','Enthalpy h (kJ/kg)'));
+
+  mkC('cts','line',{datasets:[
+    {data:SA.map((s,i)=>({x:s,y:TA[i]})),borderColor:'#ff6a00',backgroundColor:'rgba(255,106,0,.05)',borderWidth:2,tension:.35,fill:true,pointRadius:0},
+    {data:[s1,s2,s3,s4].map((s,i)=>({x:s,y:T[i]})),type:'scatter',backgroundColor:sc,pointRadius:7,borderWidth:0}
+  ]},base('Entropy s (kJ/kg·K)','Temperature T (K)'));
+
+  mkC('ceb','bar',{
+    labels:['Biogas In','Turbine','Compressor','Net Out','Heat Rej.'],
+    datasets:[{data:[r.ad.biogasPwr,r.Wt,-r.Wc,r.Wn,r.ad.biogasPwr-r.Wn].map(v=>+v.toFixed(5)),
+      backgroundColor:['#00e5ff','#00ff88','#ff2d55','#ffd60a','#ff6a00'],borderWidth:0,borderRadius:3}]
+  },base('','Power (MW)'));
+
+  mkC('cpt','bar',{
+    labels:['T₁','T₂','T₃','T₄','T_AD','T_HTC'],
+    datasets:[{data:[r.T1c,(r.bt.T2-273.15).toFixed(0),r.T3c,(r.bt.T4-273.15).toFixed(0),r.adT,r.htcT],
+      backgroundColor:['#00ff88','#ff6a00','#ff2d55','#ffd60a','#00e5ff','#aa44ff'],borderWidth:0,borderRadius:3}]
+  },base('','Temperature (°C)'));
+
+  mkC('cbg','doughnut',{
+    labels:[`CH₄ ${r.ch4p}%`,`CO₂ ${97-r.ch4p}%`,'Trace 3%'],
+    datasets:[{data:[r.ch4p,97-r.ch4p,3],backgroundColor:['#00ff88','#ff6a00','#4a7fa8'],borderWidth:0,hoverOffset:5}]
+  },{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom',labels:{color:'#4a7fa8',font:{family:"'Share Tech Mono'",size:9},padding:7}}}});
+
+  const exN=r.Wn,exL=r.htc.heatDuty*0.3,exA=r.ad.biogasPwr*0.1,exI=Math.max(0,r.ad.biogasPwr-exN-exL-exA);
+  mkC('cex','doughnut',{
+    labels:['Net Power','HTC Losses','AD Losses','Irreversibilities'],
+    datasets:[{data:[exN,exL,exA,exI].map(v=>Math.max(0,+v.toFixed(5))),
+      backgroundColor:['#00e5ff','#ff6a00','#00ff88','#4a7fa8'],borderWidth:0,hoverOffset:5}]
+  },{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom',labels:{color:'#4a7fa8',font:{family:"'Share Tech Mono'",size:9},padding:7}}}});
+}
+
+/* ── SCHEMATIC ── */
+function renderSch(){
+  document.getElementById('spanel').innerHTML=`
+<svg viewBox="0 0 1100 600" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <filter id="gt"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <marker id="at" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#00e5ff"/></marker>
+  <marker id="ag" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#00ff88"/></marker>
+  <marker id="ao" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#ff6a00"/></marker>
+  <marker id="ay" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#ffd60a"/></marker>
+  <marker id="ap" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><polygon points="0 0,7 2.5,0 5" fill="#aa44ff"/></marker>
+  <style>
+    .ft{stroke:#00e5ff;stroke-width:1.8;fill:none;stroke-dasharray:7,4;animation:d 1.5s linear infinite;}
+    .fg{stroke:#00ff88;stroke-width:1.8;fill:none;stroke-dasharray:7,4;animation:d 1.8s linear infinite;}
+    .fo{stroke:#ff6a00;stroke-width:1.8;fill:none;stroke-dasharray:7,4;animation:d 2s linear infinite;}
+    .fy{stroke:#ffd60a;stroke-width:1.5;fill:none;stroke-dasharray:6,4;animation:d 2.2s linear infinite;}
+    .fp{stroke:#aa44ff;stroke-width:1.5;fill:none;stroke-dasharray:6,4;animation:d 2.5s linear infinite;}
+    @keyframes d{to{stroke-dashoffset:-22}}
+  </style>
+  <linearGradient id="gbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#060c1a"/><stop offset="100%" stop-color="#04080f"/></linearGradient>
+</defs>
+<rect width="1100" height="600" fill="url(#gbg)"/>
+<!-- grid -->
+<g opacity=".03">${Array.from({length:28},(_,i)=>`<line x1="${i*40}" y1="0" x2="${i*40}" y2="600" stroke="#00e5ff" stroke-width=".5"/>`).join('')}${Array.from({length:15},(_,i)=>`<line x1="0" y1="${i*40}" x2="1100" y2="${i*40}" stroke="#00e5ff" stroke-width=".5"/>`).join('')}</g>
+
+<!-- TITLE -->
+<text x="550" y="34" text-anchor="middle" font-family="'Bebas Neue'" font-size="20" fill="#00e5ff" letter-spacing="4" filter="url(#gt)">AD-HTC FUEL-ENHANCED POWER GAS CYCLE — PROCESS FLOW DIAGRAM</text>
+<text x="550" y="50" text-anchor="middle" font-family="'Share Tech Mono'" font-size="9" fill="#4a7fa8" letter-spacing="2">MECHANICAL ENGINEERING · UNIVERSITY OF LAGOS · AD-HTC INTEGRATED POWER PLANT</text>
+
+<!-- BIOMASS INPUT -->
+<rect x="20" y="120" width="105" height="55" rx="3" fill="#060c1a" stroke="#00e5ff" stroke-width="1.5"/>
+<text x="72" y="143" font-family="'Share Tech Mono'" font-size="8" fill="#4a7fa8" text-anchor="middle">BIOMASS</text>
+<text x="72" y="159" font-family="'Bebas Neue'" font-size="14" fill="#cce8ff" text-anchor="middle">FEEDSTOCK</text>
+<text x="72" y="171" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">INPUT</text>
+
+<!-- HOMOGENIZER -->
+<rect x="175" y="120" width="115" height="55" rx="3" fill="#0b1526" stroke="#1e3a5f" stroke-width="1.5"/>
+<text x="232" y="143" font-family="'Share Tech Mono'" font-size="8" fill="#4a7fa8" text-anchor="middle">BIOMASS</text>
+<text x="232" y="157" font-family="'Bebas Neue'" font-size="12" fill="#cce8ff" text-anchor="middle">HOMOGENIZER</text>
+<text x="232" y="169" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">SEPARATION UNIT</text>
+<path class="ft" d="M125,147 L175,147" marker-end="url(#at)"/>
+
+<!-- HTC REACTOR -->
+<rect x="355" y="65" width="125" height="68" rx="3" fill="#0d0820" stroke="#aa44ff" stroke-width="2"/>
+<text x="417" y="88" font-family="'Share Tech Mono'" font-size="8" fill="#aa44ff" text-anchor="middle">HTC REACTOR</text>
+<text x="417" y="104" font-family="'Bebas Neue'" font-size="14" fill="#cc88ff" text-anchor="middle">HYDROTHERMAL</text>
+<text x="417" y="118" font-family="'Share Tech Mono'" font-size="7" fill="#aa44ff" text-anchor="middle">220°C · 25 bar · 8h</text>
+<text x="417" y="128" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">Carbonization</text>
+<path class="ft" d="M290,140 Q322,140 322,99 L355,99" marker-end="url(#at)"/>
+<text x="308" y="130" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8">moisture-lean</text>
+
+<!-- BOILER -->
+<rect x="355" y="165" width="125" height="55" rx="3" fill="#120808" stroke="#ff6a00" stroke-width="1.5"/>
+<text x="417" y="184" font-family="'Share Tech Mono'" font-size="8" fill="#ff6a00" text-anchor="middle">BOILER</text>
+<text x="417" y="199" font-family="'Bebas Neue'" font-size="13" fill="#ff9500" text-anchor="middle">HTC STEAM CYCLE</text>
+<text x="417" y="213" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">Heat source for reactor</text>
+<path class="fo" d="M417,133 L417,165" marker-end="url(#ao)"/>
+
+<!-- HYDROCHAR -->
+<rect x="510" y="72" width="95" height="48" rx="3" fill="#0d0820" stroke="#aa44ff" stroke-width="1.5"/>
+<text x="557" y="90" font-family="'Share Tech Mono'" font-size="8" fill="#aa44ff" text-anchor="middle">HYDROCHAR</text>
+<text x="557" y="103" font-family="'Bebas Neue'" font-size="13" fill="#cc88ff" text-anchor="middle">PRODUCT</text>
+<text x="557" y="114" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">HHV ~25 MJ/kg</text>
+<path class="fp" d="M480,99 L510,99" marker-end="url(#ap)"/>
+
+<!-- AD UNITS -->
+<rect x="650" y="100" width="125" height="78" rx="3" fill="#071209" stroke="#00ff88" stroke-width="2"/>
+<text x="712" y="121" font-family="'Share Tech Mono'" font-size="8" fill="#00ff88" text-anchor="middle">ANAEROBIC DIGESTER</text>
+<text x="712" y="137" font-family="'Bebas Neue'" font-size="15" fill="#00ff88" text-anchor="middle">AD UNIT</text>
+<text x="712" y="153" font-family="'Share Tech Mono'" font-size="7" fill="#00aa55" text-anchor="middle">37°C · HRT 20 days</text>
+<text x="712" y="166" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">Mesophilic digestion</text>
+<path class="ft" d="M290,155 Q470,155 470,140 L650,140" marker-end="url(#at)"/>
+<text x="460" y="150" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8">moisture-rich feedstock</text>
+
+<!-- BIOGAS COLLECTOR -->
+<rect x="510" y="165" width="115" height="50" rx="3" fill="#071209" stroke="#00ff88" stroke-width="1.5"/>
+<text x="567" y="183" font-family="'Share Tech Mono'" font-size="8" fill="#00ff88" text-anchor="middle">ENHANCED BIOGAS</text>
+<text x="567" y="197" font-family="'Bebas Neue'" font-size="13" fill="#00ff88" text-anchor="middle">COLLECTOR</text>
+<text x="567" y="209" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">Separation + storage</text>
+<path class="fg" d="M650,155 L625,155 L625,190 L625,190" marker-end="url(#ag)"/>
+<path d="M650,190 L625,190" class="fg" marker-end="url(#ag)"/>
+
+<!-- Biogas to building -->
+<path d="M625,178 L900,178" stroke="#00ff88" stroke-width="1" stroke-dasharray="4,3" fill="none" opacity=".4"/>
+<text x="770" y="172" font-family="'Share Tech Mono'" font-size="7" fill="#00ff88" text-anchor="middle">Biogas → Building Envelopes / Distribution</text>
+<polygon points="896,175 903,178 896,181" fill="#00ff88" opacity=".4"/>
+
+<!-- Volatile matter -->
+<path d="M417,220 L417,350" class="fy" marker-end="url(#ay)"/>
+<text x="427" y="285" font-family="'Share Tech Mono'" font-size="7" fill="#ffd60a" transform="rotate(90,427,285)">VOLATILE MATTER</text>
+
+<!-- COMBUSTION CHAMBER -->
+<rect x="340" y="350" width="170" height="65" rx="3" fill="#150505" stroke="#ff2d55" stroke-width="2"/>
+<text x="425" y="371" font-family="'Share Tech Mono'" font-size="8" fill="#ff2d55" text-anchor="middle">BIOGAS COMBUSTION</text>
+<text x="425" y="387" font-family="'Bebas Neue'" font-size="15" fill="#ff2d55" text-anchor="middle">CHAMBER</text>
+<text x="425" y="404" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8" text-anchor="middle">High-temp · High-pressure gas</text>
+<path d="M567,215 L567,382 L510,382" class="fg" marker-end="url(#ag)"/>
+
+<!-- COMPRESSOR -->
+<g>
+  <polygon points="165,445 225,418 225,472" fill="#070d1a" stroke="#00e5ff" stroke-width="1.8"/>
+  <text x="185" y="450" font-family="'Share Tech Mono'" font-size="8" fill="#00e5ff">COMP</text>
+  <text x="185" y="462" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8">η=85%</text>
+</g>
+<text x="80" y="443" font-family="'Share Tech Mono'" font-size="8" fill="#4a7fa8">AIR INTAKE</text>
+<path d="M120,442 L165,442" stroke="#4a7fa8" stroke-width="1.5" fill="none" marker-end="url(#at)"/>
+<path d="M225,445 L275,445 L275,415 L340,415" class="ft" marker-end="url(#at)"/>
+<text x="280" y="408" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8">compressed air</text>
+
+<!-- TURBINE -->
+<g>
+  <polygon points="590,418 590,472 650,445" fill="#120808" stroke="#ff6a00" stroke-width="1.8"/>
+  <text x="602" y="450" font-family="'Share Tech Mono'" font-size="8" fill="#ff6a00">TURB</text>
+  <text x="602" y="462" font-family="'Share Tech Mono'" font-size="7" fill="#4a7fa8">η=88%</text>
+</g>
+<path d="M510,382 L540,382 L540,445 L590,445" class="fo" marker-end="url(#ao)"/>
+
+<!-- GENERATOR -->
+<rect x="668" y="424" width="95" height="42" rx="3" fill="#070d1a" stroke="#00ff88" stroke-width="1.8"/>
+<text x="715" y="441" font-family="'Share Tech Mono'" font-size="8" fill="#00ff88" text-anchor="middle">GENERATOR</text>
+<text x="715" y="456" font-family="'Bebas Neue'" font-size="14" fill="#00ff88" text-anchor="middle">⚡ POWER</text>
+<path d="M650,445 L668,445" stroke="#00ff88" stroke-width="1.8" fill="none" marker-end="url(#ag)"/>
+
+<!-- Power output box -->
+<rect x="780" y="424" width="115" height="42" rx="3" fill="#071309" stroke="#00ff88" stroke-width="1" opacity=".85"/>
+<text x="837" y="441" font-family="'Share Tech Mono'" font-size="8" fill="#00ff88" text-anchor="middle">ELECTRICAL</text>
+<text x="837" y="456" font-family="'Bebas Neue'" font-size="14" fill="#00ff88" text-anchor="middle">OUTPUT</text>
+<path d="M763,445 L780,445" stroke="#00ff88" stroke-width="1.5" fill="none" marker-end="url(#ag)"/>
+
+<!-- Exhaust -->
+<path d="M650,466 L660,510 L1050,510" class="fy" marker-end="url(#ay)"/>
+<text x="860" y="503" font-family="'Share Tech Mono'" font-size="8" fill="#ffd60a">EXHAUST GASES → HEAT RECOVERY / ATMOSPHERE</text>
+
+<!-- Shaft -->
+<line x1="225" y1="490" x2="590" y2="490" stroke="#1e3a5f" stroke-width="4"/>
+<line x1="225" y1="490" x2="590" y2="490" stroke="#4a7fa8" stroke-width="1" stroke-dasharray="10,5"/>
+<text x="407" y="505" font-family="'Share Tech Mono'" font-size="8" fill="#4a7fa8" text-anchor="middle">— MECHANICAL SHAFT —</text>
+
+<!-- Stage badges -->
+<circle cx="417" cy="72" r="11" fill="none" stroke="#aa44ff" stroke-width="1.2"/>
+<text x="417" y="76" font-family="'Share Tech Mono'" font-size="9" fill="#aa44ff" text-anchor="middle">①</text>
+<circle cx="712" cy="106" r="11" fill="none" stroke="#00ff88" stroke-width="1.2"/>
+<text x="712" y="110" font-family="'Share Tech Mono'" font-size="9" fill="#00ff88" text-anchor="middle">②</text>
+<circle cx="567" cy="171" r="11" fill="none" stroke="#00ff88" stroke-width="1.2"/>
+<text x="567" y="175" font-family="'Share Tech Mono'" font-size="9" fill="#00ff88" text-anchor="middle">③</text>
+<circle cx="425" cy="356" r="11" fill="none" stroke="#ff2d55" stroke-width="1.2"/>
+<text x="425" y="360" font-family="'Share Tech Mono'" font-size="9" fill="#ff2d55" text-anchor="middle">④</text>
+<circle cx="407" cy="530" r="11" fill="none" stroke="#00e5ff" stroke-width="1.2"/>
+<text x="407" y="534" font-family="'Share Tech Mono'" font-size="9" fill="#00e5ff" text-anchor="middle">⑤</text>
+
+<!-- Footer -->
+<line x1="20" y1="582" x2="1080" y2="582" stroke="#1e3a5f" stroke-width=".5"/>
+<text x="30" y="593" font-family="'Share Tech Mono'" font-size="7" fill="#1e3a5f">① HTC STEAM CYCLE  ② AD SUBSYSTEM  ③ ENHANCED BIOGAS COLLECTOR  ④ BIOGAS COMBUSTION  ⑤ BRAYTON GAS TURBINE</text>
+<text x="1070" y="593" font-family="'Share Tech Mono'" font-size="7" fill="#1e3a5f" text-anchor="end">© MECHANICAL ENGINEERING · UNIVERSITY OF LAGOS</text>
+</svg>`;
+}
+
+/* ── 3D PLANT ── */
+const P=(()=>{
+  let scene,cam,ren,clk;
+  let anim=true,expl=false;
+  let parts=[],ints=[];
+  let ray,mouse=new THREE.Vector2();
+  let hover=null,phi=.42,theta=-.28,cd=26;
+  let drag=false,px,py;
+
+  const C={T:0x00e5ff,O:0xff6a00,G:0x00ff88,Y:0xffd60a,P:0xaa44ff,R:0xff2d55,D:0x070d1a};
+
+  const META={
+    homo:{n:'Biomass Homogenizer',d:'Separates moisture-rich and moisture-lean biomass feedstock. Routes dry fraction to HTC; wet fraction to AD.',p:[['Function','Mechanical Separation'],['Output 1','Moisture-lean → HTC'],['Output 2','Moisture-rich → AD']]},
+    htc: {n:'HTC Reactor',d:'Hydrothermal Carbonization in subcritical water. Converts biomass to hydrochar and process liquid.',p:[['Temperature','220°C'],['Pressure','25 bar'],['Residence','8 hours'],['Product','Hydrochar + Liquid']]},
+    boil:{n:'Boiler / Steam Cycle',d:'Supplies high-pressure steam to HTC reactor. Integrated Rankine sub-cycle for additional power.',p:[['Type','Fire-tube Boiler'],['Fluid','H₂O'],['Purpose','HTC Steam Supply']]},
+    ad1: {n:'Anaerobic Digester',d:'Mesophilic anaerobic digestion of wet biomass. Microorganisms produce biogas (CH₄ + CO₂).',p:[['Temperature','37°C'],['HRT','20 days'],['Mode','Mesophilic'],['Biogas','CH₄ ~65%']]},
+    bgc: {n:'Enhanced Biogas Collector',d:'Collects and upgrades biogas from AD units. Routes CH₄-rich stream to combustion and distribution.',p:[['CH₄ Content','~65%'],['Type','Wet Scrubber'],['Routes','Combustion + Dist.']]},
+    cc:  {n:'Biogas Combustion Chamber',d:'Mixes compressed air with biogas and volatile matter. Produces hot high-pressure gas for turbine.',p:[['Fuel','Biogas + Volatiles'],['Oxidizer','Compressed Air'],['Product','Hot Gas → Turbine']]},
+    comp:{n:'Compressor',d:'Isentropic compression of ambient air to cycle pressure. Driven by turbine shaft.',p:[['Type','Axial Compressor'],['Pressure Ratio','rₚ = 12'],['η','85% isentropic'],['Fluid','Air']]},
+    turb:{n:'Gas Turbine',d:'Isentropic expansion of hot combustion gases. Drives compressor and electrical generator.',p:[['Type','Axial Turbine'],['Inlet Temp','950°C'],['η','88% isentropic'],['Output','Shaft Work']]},
+    gen: {n:'Electrical Generator',d:'Converts turbine shaft work to three-phase electrical power.',p:[['Type','Synchronous'],['Frequency','50 Hz'],['Output','Net Electrical Power']]},
+    hc:  {n:'Hydrochar Storage',d:'Carbon-rich solid from HTC process. High energy density. Used as co-fuel or soil amendment.',p:[['HHV','~25 MJ/kg'],['Fixed Carbon','>60%'],['Application','Co-firing']]},
+  };
+
+  function mt(c,e=0,ei=.25){return new THREE.MeshPhongMaterial({color:c,emissive:e||c,emissiveIntensity:ei,shininess:50});}
+  function ew(m,col=0x1e3a5f){const wf=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.5}));m.add(wf);return m;}
+  function bx(w,h,d,mat){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);}
+  function cy(r1,r2,h,mat,s=20){return new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,s),mat);}
+  function reg(m,k){m.userData.k=k;ints.push(m);return m;}
+  function pt(pos,col,i=1,r=4){const l=new THREE.PointLight(col,i,r);l.position.copy(pos);scene.add(l);}
+
+  function init(){
+    scene=new THREE.Scene();scene.background=new THREE.Color(0x04080f);scene.fog=new THREE.FogExp2(0x04080f,.017);
+    cam=new THREE.PerspectiveCamera(42,1,.1,300);
+    ren=new THREE.WebGLRenderer({canvas:document.getElementById('c3d'),antialias:true,powerPreference:'high-performance'});
+    ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+    clk=new THREE.Clock();
+    // Lights
+    scene.add(new THREE.AmbientLight(0x0a1a2a,3));
+    const dl=new THREE.DirectionalLight(0x4090ff,2);dl.position.set(8,14,6);dl.castShadow=true;dl.shadow.mapSize.set(2048,2048);scene.add(dl);
+    scene.add(new THREE.DirectionalLight(0x002244,1).position.set(-8,5,-5)&&new THREE.DirectionalLight(0x002244,1));
+    pt(new THREE.Vector3(-5,3,-2),C.T,3,18);pt(new THREE.Vector3(2,1,3),C.O,3,14);pt(new THREE.Vector3(6,2,-1),C.G,2,12);
+    // Grid
+    const gr=new THREE.GridHelper(60,60,0x1e3a5f,0x0b1526);gr.position.y=-3.5;scene.add(gr);
+    const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:0x03060f,roughness:1}));
+    fl.rotation.x=-Math.PI/2;fl.position.y=-3.5;fl.receiveShadow=true;scene.add(fl);
+    buildPlant();buildParticles();
+    ray=new THREE.Raycaster();
+    setupInput();rz();animate();
+  }
+
+  function buildPlant(){
+    // HOMOGENIZER
+    const hm=ew(bx(2,1.8,2,mt(0x0d1830,0x0044aa,.3)));hm.position.set(-10,0,0);hm.userData.bp=hm.position.clone();reg(hm,'homo');scene.add(hm);pt(hm.position,C.T,.4,3);
+
+    // HTC REACTOR
+    const htc=ew(cy(.9,1.1,3.5,mt(0x120820,0x6600cc,.35)));htc.position.set(-4,.5,-3);htc.userData.bp=htc.position.clone();reg(htc,'htc');scene.add(htc);
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(.9,16,8,0,Math.PI*2,0,Math.PI/2),mt(0x180830,0x8800ff,.3));dome.position.set(-4,2.25,-3);scene.add(dome);
+    const noz=cy(.2,.2,.6,mt(0x1e3a5f));noz.position.set(-4,2.8,-3);scene.add(noz);
+    [-0.5,0.5].forEach(y=>{const fl=new THREE.Mesh(new THREE.TorusGeometry(1.1,.08,8,32),mt(0x1e3a5f));fl.rotation.x=Math.PI/2;fl.position.set(-4,y,-3);scene.add(fl);});
+    pt(htc.position,C.P,.8,5);
+
+    // BOILER
+    const bl=ew(bx(2.2,1.4,1.6,mt(0x150808,0xaa2200,.3)));bl.position.set(-4,0,0);bl.userData.bp=bl.position.clone();reg(bl,'boil');scene.add(bl);
+    const chi=cy(.15,.12,1.2,mt(0x111111,0x220000,.1));chi.position.set(-4.5,1.3,0);scene.add(chi);
+    pt(bl.position,C.O,.4,4);
+
+    // AD TANKS
+    for(let i=0;i<3;i++){
+      const ad=ew(bx(1.4,2.8,1.4,mt(0x071209,0x004422,.3)));
+      const pos=new THREE.Vector3(3+i*2.4,.4,-2.2);ad.position.copy(pos);ad.userData.bp=pos.clone();
+      if(i===0)reg(ad,'ad1');else{ad.userData.k='ad1';ints.push(ad);}
+      scene.add(ad);
+      const adDome=cy(.6,.7,.5,16,mt(0x0a1e10,0x005533,.2));adDome.position.set(3+i*2.4,1.95,-2.2);scene.add(adDome);
+      const pp=cy(.08,.08,.9,mt(0x1e3a5f));pp.position.set(3+i*2.4,2.7,-2.2);scene.add(pp);
+    }
+    pt(new THREE.Vector3(5,.4,-2.2),C.G,.3,8);
+
+    // BIOGAS COLLECTOR
+    const bgc=ew(cy(.7,.7,1.2,mt(0x071209,0x003322,.3)));bgc.position.set(3,2.8,-2.2);bgc.userData.bp=bgc.position.clone();reg(bgc,'bgc');scene.add(bgc);pt(bgc.position,C.G,.5,4);
+
+    // COMBUSTION CHAMBER
+    const cc=ew(bx(3,1.5,2,mt(0x180505,0xcc0000,.35)));cc.position.set(0,-1,2.5);cc.userData.bp=cc.position.clone();reg(cc,'cc');scene.add(cc);
+    [-0.8,0.8].forEach(x=>{const prt=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.1,16),mt(0x331100,0xff6600,.8));prt.rotation.z=Math.PI/2;prt.position.set(x,-1,3.55);scene.add(prt);});
+    pt(cc.position,C.R,4,6);
+
+    // COMPRESSOR
+    const comp=ew(cy(.5,.9,2.2,mt(0x080e1c,0x0055cc,.3)));comp.rotation.z=Math.PI/2;comp.position.set(-4.5,-2.2,4.5);comp.userData.bp=comp.position.clone();reg(comp,'comp');scene.add(comp);
+    const rc=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.12,32),mt(C.T,C.T,.7));rc.rotation.z=Math.PI/2;rc.position.set(-4.5,-2.2,4.5);scene.add(rc);scene.userData.rc=rc;
+    pt(comp.position,C.T,.4,5);
+
+    // TURBINE
+    const turb=ew(cy(.9,.5,2.2,mt(0x150808,0xcc3300,.35)));turb.rotation.z=Math.PI/2;turb.position.set(4.5,-2.2,4.5);turb.userData.bp=turb.position.clone();reg(turb,'turb');scene.add(turb);
+    const rt=new THREE.Mesh(new THREE.CylinderGeometry(.88,.88,.12,32),mt(C.O,C.O,.7));rt.rotation.z=Math.PI/2;rt.position.set(4.5,-2.2,4.5);scene.add(rt);scene.userData.rt=rt;
+    pt(turb.position,C.O,.5,5);
+
+    // GENERATOR
+    const gen=ew(cy(.6,.6,1.8,mt(0x080e14,0x006633,.3)));gen.rotation.z=Math.PI/2;gen.position.set(8.5,-2.2,4.5);gen.userData.bp=gen.position.clone();reg(gen,'gen');scene.add(gen);
+    pt(gen.position,C.G,3,5);
+
+    // HYDROCHAR
+    const hc=ew(cy(.5,.6,1.4,mt(0x0d0820,0x660099,.3)));hc.position.set(-1.5,2.5,-3.5);hc.userData.bp=hc.position.clone();reg(hc,'hc');scene.add(hc);pt(hc.position,C.P,.4,3);
+
+    // SHAFT
+    const sh=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,14,12),new THREE.MeshPhongMaterial({color:0x1e3a5f,emissive:0x002244,emissiveIntensity:.3}));
+    sh.rotation.z=Math.PI/2;sh.position.set(0,-2.2,4.5);scene.add(sh);
+
+    // PIPES
+    pipe([[-10,0,0],[-8.5,0,0]],C.T,.09);
+    pipe([[-8.5,0,-.5],[-4.5,.5,-3]],C.T,.08);
+    pipe([[-8.5,0,.5],[3,0,-2.2]],C.T,.08);
+    pipe([[-4,1.5,-3],[-4,.7,0]],C.O,.08);
+    pipe([[-3,2,0],[-1.5,2.5,-3.5]],C.P,.07);
+    pipe([[3,2.2,-2.2],[3,2.8,-2.2]],C.G,.07);
+    pipe([[3,2.8,-2.2],[3,2.8,0],[0,-1,2.5]],C.G,.07);
+    pipe([[-8,-2.2,4.5],[-5.6,-2.2,4.5]],C.T,.09);
+    pipe([[-5.6,-2.2,4.5],[-.5,-2.2,4.5]],C.T,.1);
+    pipe([[-.5,-2.2,4.5],[-.5,-1,2.5]],C.T,.1);
+    pipe([[.5,-1,2.5],[4.5,-2.2,4.5]],C.O,.1);
+    pipe([[5.6,-2.2,4.5],[7.6,-2.2,4.5]],C.G,.09);
+  }
+
+  function pipe(pts,col,r=.08){
+    const cpts=pts.map(p=>new THREE.Vector3(...p));
+    for(let i=0;i<cpts.length-1;i++){
+      const a=cpts[i],b=cpts[i+1],d=new THREE.Vector3().subVectors(b,a),len=d.length();
+      const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(.5);
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8),new THREE.MeshPhongMaterial({color:col,emissive:col,emissiveIntensity:.15,transparent:true,opacity:.7}));
+      m.position.copy(mid);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());scene.add(m);
+    }
+  }
+
+  function buildParticles(){
+    const routes=[
+      {f:[-10,0,0],t:[-8.5,0,0],c:C.T,n:10,s:.006},
+      {f:[-8.5,0,-.5],t:[-4.5,.5,-3],c:C.T,n:16,s:.004},
+      {f:[-8.5,0,.5],t:[3,0,-2.2],c:C.T,n:20,s:.003},
+      {f:[-4,1.5,-3],t:[-4,.7,0],c:C.O,n:12,s:.006},
+      {f:[-3,2,0],t:[-1.5,2.5,-3.5],c:C.P,n:8,s:.004},
+      {f:[3,2.5,-2.2],t:[3,0,2],c:C.G,n:16,s:.005},
+      {f:[3,0,2],t:[0,-1,2.5],c:C.G,n:12,s:.005},
+      {f:[-5.6,-2.2,4.5],t:[-.5,-2.2,4.5],c:C.T,n:14,s:.007},
+      {f:[-.5,-2.2,4.5],t:[-.5,-1,2.5],c:C.T,n:10,s:.007},
+      {f:[.5,-1,2.5],t:[4.5,-2.2,4.5],c:C.O,n:14,s:.007},
+      {f:[5.6,-2.2,4.5],t:[7.6,-2.2,4.5],c:C.Y,n:8,s:.006},
+    ];
+    routes.forEach(r=>{
+      const fv=new THREE.Vector3(...r.f),tv=new THREE.Vector3(...r.t);
+      for(let i=0;i<r.n;i++){
+        const m=new THREE.Mesh(new THREE.SphereGeometry(.05+Math.random()*.04,6,6),new THREE.MeshBasicMaterial({color:r.c,transparent:true,opacity:.85}));
+        m.userData={f:fv.clone(),t:tv.clone(),v:i/r.n,s:r.s*(0.8+Math.random()*.4)};
+        m.position.lerpVectors(fv,tv,m.userData.v);
+        scene.add(m);parts.push(m);
+      }
+    });
+    document.getElementById('stp').textContent=parts.length;
+  }
+
+  function animate(){
+    requestAnimationFrame(animate);
+    if(anim){
+      parts.forEach(p=>{p.userData.v+=p.userData.s;if(p.userData.v>1)p.userData.v=0;p.position.lerpVectors(p.userData.f,p.userData.t,p.userData.v);});
+      if(scene.userData.rc)scene.userData.rc.rotation.x+=.08;
+      if(scene.userData.rt)scene.userData.rt.rotation.x+=.1;
+    }
+    // Hover
+    ray.setFromCamera(mouse,cam);
+    const hits=ray.intersectObjects(ints,true);
+    const tt=document.getElementById('tt');
+    if(hits.length>0){
+      let o=hits[0].object;while(o&&!o.userData.k&&o.parent)o=o.parent;
+      if(o&&o.userData.k&&o!==hover){
+        if(hover)hover.material.emissiveIntensity=.25;
+        hover=o;o.material.emissiveIntensity=.75;
+        const m=META[o.userData.k];
+        if(m){
+          document.getElementById('tt-n').textContent=m.n;
+          document.getElementById('tt-d').textContent=m.d;
+          document.getElementById('tt-p').innerHTML=m.p.map(([k,v])=>`<div class="tp"><span class="tp-k">${k}</span><span class="tp-v">${v}</span></div>`).join('');
+          tt.classList.add('show');
+        }
+      }
+    }else{if(hover){hover.material.emissiveIntensity=.25;hover=null;}tt.classList.remove('show');}
+    ren.render(scene,cam);
+  }
+
+  function upCam(){const x=cd*Math.sin(theta)*Math.cos(phi),y=cd*Math.sin(phi),z=cd*Math.cos(theta)*Math.cos(phi);cam.position.set(x,y,z);cam.lookAt(0,0,0);}
+  function rz(){const w=document.getElementById('swrap');ren.setSize(w.clientWidth,w.clientHeight);ren.setPixelRatio(Math.min(devicePixelRatio,2));cam.aspect=w.clientWidth/w.clientHeight;cam.updateProjectionMatrix();}
+
+  function setupInput(){
+    const c=document.getElementById('c3d');
+    c.addEventListener('mousedown',e=>{if(e.button===0){drag=true;px=e.clientX;py=e.clientY;}});
+    window.addEventListener('mouseup',()=>drag=false);
+    window.addEventListener('mousemove',e=>{
+      const r=c.getBoundingClientRect();
+      mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+      if(drag){theta-=(e.clientX-px)*.012;phi=Math.max(.05,Math.min(1.3,phi+(e.clientY-py)*.008));px=e.clientX;py=e.clientY;upCam();}
+      const tt=document.getElementById('tt');tt.style.left=(e.clientX-r.left+16)+'px';tt.style.top=(e.clientY-r.top-20)+'px';
+    });
+    c.addEventListener('wheel',e=>{cd=Math.max(8,Math.min(50,cd+e.deltaY*.03));upCam();e.preventDefault();},{passive:false});
+    window.addEventListener('resize',rz);
+  }
+
+  init();
+  return{
+    rc(){phi=.42;theta=-.28;cd=26;upCam();},
+    ta(){anim=!anim;document.getElementById('abtn').textContent=anim?'⏸ PAUSE':'▶ PLAY';},
+    exp(){expl=!expl;const f=expl?1.7:1;ints.forEach(m=>{if(m.userData.bp)m.position.lerp(m.userData.bp.clone().multiplyScalar(f),.5);});},
+    top(){phi=Math.PI/2-.05;theta=0;cd=28;upCam();},
+    rz,
+    upd(){}
+  };
+})();
+
+/* Initial schematic */
+renderSch();
+</script>
+</body>
+</html>
